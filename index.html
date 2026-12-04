@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Schrägbohrung">
+<meta name="theme-color" content="#111418">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<title>Schrägbohrung</title>
+<style>
+:root{--bg:#111418;--card:#1b2027;--line:#2c333d;--tx:#e8ecf1;--mut:#8b96a5;--acc:#3b9eff;--ok:#2ecc71;--warn:#f5a623;--bad:#ff5a5a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.35 -apple-system,system-ui,sans-serif}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 14px 8px;background:#0c0f12;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0;flex:1}
+header small{color:var(--mut);font-size:12px}
+main{padding:12px 12px calc(84px + env(safe-area-inset-bottom))}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#0c0f12;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:5}
+nav button{flex:1;background:none;border:0;color:var(--mut);padding:10px 0 12px;font-size:13px}
+nav button b{display:block;font-size:20px;margin-bottom:2px}
+nav button.on{color:var(--acc)}
+section{display:none}section.on{display:block}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+.card h2{font-size:15px;margin:0 0 10px;color:var(--mut);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+label{display:block;font-size:14px;color:var(--mut);margin:10px 0 4px}
+.row{display:flex;gap:8px;align-items:center}
+input[type=text],input[type=number]{flex:1;min-width:0;background:#0c0f12;border:1px solid var(--line);color:var(--tx);border-radius:10px;padding:12px;font-size:18px}
+.unit{color:var(--mut);width:28px}
+.tg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.tg button{background:#0c0f12;color:var(--mut);border:0;padding:12px 12px;font-size:15px}
+.tg button.on{background:var(--acc);color:#fff}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:6px}
+.seg button{flex:1;background:#0c0f12;color:var(--mut);border:0;padding:10px 4px;font-size:14px}
+.seg button.on{background:var(--acc);color:#fff}
+.btn{display:block;width:100%;background:var(--acc);color:#fff;border:0;border-radius:12px;padding:15px;font-size:17px;font-weight:600;margin-top:10px}
+.btn.sec{background:#2a313b}
+.btn.small{padding:11px;font-size:15px;margin-top:0}
+.res{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.res div{background:#0c0f12;border-radius:10px;padding:10px}
+.res span{display:block;color:var(--mut);font-size:12px}
+.res b{font-size:22px}
+.hint{color:var(--mut);font-size:13px;margin-top:8px}
+.note{background:#2a2414;border:1px solid #5a4a1c;color:#f3d98b;border-radius:10px;padding:10px;font-size:13px;margin-top:10px}
+canvas{display:block;width:100%;background:#0c0f12;border-radius:12px}
+#guide{font-size:26px;font-weight:700;text-align:center;margin:10px 0 4px;min-height:34px}
+#guideSub{text-align:center;color:var(--mut);font-size:14px;min-height:18px}
+.live{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.live div{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px;text-align:center}
+.live span{display:block;color:var(--mut);font-size:12px}
+.live b{font-size:17px}
+.btns3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:10px}
+#calStatus{font-size:14px;color:var(--mut);margin-bottom:8px}
+dialog{background:var(--card);color:var(--tx);border:1px solid var(--line);border-radius:16px;width:min(92vw,420px);padding:16px}
+dialog::backdrop{background:rgba(0,0,0,.6)}
+.big{font-size:44px;text-align:center;font-weight:700;margin:8px 0}
+#updBar{display:none;background:var(--acc);color:#fff;padding:10px 14px;text-align:center;font-size:14px}
+.mono{font-family:ui-monospace,Menlo,monospace;font-size:13px;color:var(--mut);white-space:pre}
+</style>
+</head>
+<body>
+<div id="updBar">Neue Version verfügbar – <u id="updNow">jetzt laden</u></div>
+<header>
+  <h1>Schrägbohrung</h1>
+  <small id="ver"></small>
+  <button class="btn small sec" style="width:auto;padding:8px 12px" id="reload" title="Neu laden">⟳</button>
+</header>
+<main>
+
+<!-- ============ PLANUNG ============ -->
+<section id="s-plan" class="on">
+  <div class="card">
+    <h2>Eingabe</h2>
+    <div class="seg" id="modeSeg">
+      <button data-m="off" class="on">Versatz</button><button data-m="ang">Winkel</button><button data-m="ref">Bezugskante</button>
+    </div>
+    <div class="hint">Alle Richtungen so, wie du <b>von außen</b> (Ansatzseite) auf die Wand schaust.</div>
+
+    <label>Wanddicke (inkl. Putz, senkrecht gemessen)</label>
+    <div class="row"><input id="d" type="text" inputmode="decimal" value="36"><span class="unit">cm</span></div>
+
+    <div id="m-off">
+      <label>Austritt liegt seitlich vom Ansatzpunkt</label>
+      <div class="row"><input id="dx" type="text" inputmode="decimal" value="15"><span class="unit">cm</span>
+        <div class="tg" id="dxS"><button data-v="-1">links</button><button data-v="1" class="on">rechts</button></div></div>
+      <label>Austritt liegt in der Höhe</label>
+      <div class="row"><input id="dy" type="text" inputmode="decimal" value="5"><span class="unit">cm</span>
+        <div class="tg" id="dyS"><button data-v="1">höher</button><button data-v="-1" class="on">tiefer</button></div></div>
+    </div>
+
+    <div id="m-ang" style="display:none">
+      <label>Seitenwinkel (Draufsicht), Spitze zeigt nach</label>
+      <div class="row"><input id="ah" type="text" inputmode="decimal" value="20"><span class="unit">°</span>
+        <div class="tg" id="ahS"><button data-v="-1">links</button><button data-v="1" class="on">rechts</button></div></div>
+      <label>Höhenwinkel (Seitenansicht), Spitze zeigt nach</label>
+      <div class="row"><input id="av" type="text" inputmode="decimal" value="0"><span class="unit">°</span>
+        <div class="tg" id="avS"><button data-v="1">oben</button><button data-v="-1" class="on">unten</button></div></div>
+    </div>
+
+    <div id="m-ref" style="display:none">
+      <div class="hint">Gemeinsame senkrechte Kante, die innen und außen an derselben Stelle liegt (z. B. rechtwinklige Fensterlaibung, Hausecke). Höhen ab einer gemeinsamen Höhe (z. B. Laserlinie durchs Fenster).</div>
+      <label>Von der Kante aus wird gemessen nach (von außen gesehen)</label>
+      <div class="tg" id="refS" style="width:max-content"><button data-v="-1">links</button><button data-v="1" class="on">rechts</button></div>
+      <label>Innen: Abstand Kante → Zielpunkt</label>
+      <div class="row"><input id="aIn" type="text" inputmode="decimal" value="40"><span class="unit">cm</span></div>
+      <label>Außen: Abstand Kante → Ansatzpunkt</label>
+      <div class="row"><input id="aOut" type="text" inputmode="decimal" value="25"><span class="unit">cm</span></div>
+      <label>Innen: Höhe Zielpunkt</label>
+      <div class="row"><input id="hIn" type="text" inputmode="decimal" value="100"><span class="unit">cm</span></div>
+      <label>Außen: Höhe Ansatzpunkt</label>
+      <div class="row"><input id="hOut" type="text" inputmode="decimal" value="105"><span class="unit">cm</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Ergebnis</h2>
+    <div class="res">
+      <div><span>Seitenwinkel</span><b id="rH">–</b></div>
+      <div><span>Höhenwinkel</span><b id="rV">–</b></div>
+      <div><span>Gesamtneigung</span><b id="rT">–</b></div>
+      <div><span>Neigungsrichtung</span><b id="rD">–</b></div>
+      <div><span>Bohrweg</span><b id="rL">–</b></div>
+      <div><span>Versatz Austritt</span><b id="rO" style="font-size:16px">–</b></div>
+    </div>
+    <canvas id="sketch" height="430"></canvas>
+    <div class="hint" id="rHint"></div>
+  </div>
+  <button class="btn" id="goAlign">Zum Ausrichten →</button>
+</section>
+
+<!-- ============ AUSRICHTEN ============ -->
+<section id="s-align">
+  <div id="calStatus">Noch nicht kalibriert.</div>
+  <button class="btn" id="calBtn">1. Wand kalibrieren</button>
+  <div class="hint" id="calHelp">Handy mit der <b>Rückseite flach an die Wand</b> halten (Display zu dir), dann tippen und ca. 2 s ruhig halten. Danach in den Halter stecken – die Ausrichtung wird weiterverfolgt.</div>
+  <canvas id="cross" height="600" style="margin-top:12px"></canvas>
+  <div id="guide">–</div>
+  <div id="guideSub"></div>
+  <div class="live">
+    <div><span>Austritt seitlich</span><b id="lX">–</b></div>
+    <div><span>Austritt Höhe</span><b id="lY">–</b></div>
+    <div><span>Seitenwinkel Ist / Soll</span><b id="lH">–</b></div>
+    <div><span>Höhenwinkel Ist / Soll</span><b id="lV">–</b></div>
+  </div>
+  <div class="btns3">
+    <button class="btn small sec" id="slipBtn">Abgerutscht</button>
+    <button class="btn small sec" id="soundBtn">Ton: aus</button>
+    <button class="btn small sec" id="recalBtn">Neu kalib.</button>
+  </div>
+  <div class="note" id="slipNote" style="display:none"></div>
+</section>
+
+<!-- ============ EINSTELLUNGEN ============ -->
+<section id="s-set">
+  <div class="card">
+    <h2>Handy-Montage</h2>
+    <div class="seg" id="mountSeg">
+      <button data-m="A" class="on">Hochkant, Display zu dir</button><button data-m="B">Flach oben</button>
+    </div>
+    <div class="hint" id="mountHint"></div>
+  </div>
+  <div class="card">
+    <h2>Toleranz am Austritt</h2>
+    <div class="row"><input id="tol" type="text" inputmode="decimal" value="0.5"><span class="unit">cm</span></div>
+  </div>
+  <div class="card">
+    <h2>Achs-Kalibrierung (optional)</h2>
+    <div class="hint">Gleicht aus, wenn das Handy im Halter nicht exakt parallel zur Bohrachse sitzt.<br>
+    So geht's: Bohrer in ein vorhandenes, passendes Loch stecken (z. B. 5 cm tief in einen Holzklotz gebohrt – Richtung egal). Start tippen und die Maschine 8 s lang langsam <b>um die Bohrerachse</b> hin- und herdrehen (mind. ±30°).</div>
+    <button class="btn" id="axBtn">Achs-Kalibrierung starten</button>
+    <div class="hint" id="axRes"></div>
+    <button class="btn sec" id="axReset">Achse zurücksetzen</button>
+  </div>
+  <div class="card">
+    <h2>Sensor-Test</h2>
+    <div class="mono" id="sens">Keine Sensordaten – erst „Wand kalibrieren“ oder hier starten.</div>
+    <button class="btn sec" id="sensBtn">Sensoren starten</button>
+  </div>
+  <div class="note"><b>Achtung Vibration:</b> Apple warnt, dass starke Vibrationen die Bildstabilisierung der iPhone-Kamera beschädigen können. Halter mit Gummi/TPU dämpfen, möglichst nur zum Ausrichten und Anbohren ohne Schlag nutzen und das Handy herausnehmen, sobald der Bohrer geführt ist.</div>
+</section>
+</main>
+
+<nav>
+  <button data-s="plan" class="on"><b>📐</b>Planung</button>
+  <button data-s="align"><b>🎯</b>Ausrichten</button>
+  <button data-s="set"><b>⚙︎</b>Einstellungen</button>
+</nav>
+
+<dialog id="slipDlg">
+  <h3 style="margin-top:0">Ansatz verrutscht</h3>
+  <div class="hint">Wie weit liegt der tatsächliche Ansatz von deiner Markierung entfernt? (von außen gesehen)</div>
+  <label>seitlich</label>
+  <div class="row"><input id="sx" type="text" inputmode="decimal" value="0"><span class="unit">cm</span>
+    <div class="tg" id="sxS"><button data-v="-1">links</button><button data-v="1" class="on">rechts</button></div></div>
+  <label>Höhe</label>
+  <div class="row"><input id="sy" type="text" inputmode="decimal" value="0"><span class="unit">cm</span>
+    <div class="tg" id="syS"><button data-v="1">höher</button><button data-v="-1" class="on">tiefer</button></div></div>
+  <button class="btn" id="slipOk">Übernehmen – neuen Winkel berechnen</button>
+  <button class="btn sec" id="slipReset">Korrektur zurücksetzen</button>
+  <button class="btn sec" id="slipCancel">Abbrechen</button>
+</dialog>
+
+<dialog id="calDlg"><div id="calDlgTx" class="hint" style="text-align:center">Ruhig halten …</div><div class="big" id="calDlgN">3</div></dialog>
+
+<script src="bohrmath.js"></script>
+<script>
+'use strict';
+const APP_VERSION = '1.0.0';
+const $ = (id) => document.getElementById(id);
+const DEMO = new URLSearchParams(location.search).has('demo');
+$('ver').textContent = 'v' + APP_VERSION + (DEMO ? ' · Demo' : '');
+
+// ---------- Speicher ----------
+const LS = 'schraegbohrung.v1';
+const st = Object.assign({
+  mode: 'off', mount: 'A', tol: 0.5, axis: null, sound: false,
+  f: {}, sign: {}, slip: { x: 0, y: 0 },
+}, JSON.parse(localStorage.getItem(LS) || '{}'));
+const save = () => { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} };
+
+const num = (id) => { const x = parseFloat(String($(id).value).replace(',', '.')); return isFinite(x) ? x : 0; };
+const fmt = (x, n = 1) => (Math.round(x * Math.pow(10, n)) / Math.pow(10, n)).toLocaleString('de-DE', { minimumFractionDigits: n, maximumFractionDigits: n });
+
+// Felder & Toggles wiederherstellen
+const FIELDS = ['d', 'dx', 'dy', 'ah', 'av', 'aIn', 'aOut', 'hIn', 'hOut', 'tol'];
+FIELDS.forEach((id) => { if (st.f[id] != null) $(id).value = st.f[id]; $(id).addEventListener('input', () => { st.f[id] = $(id).value; save(); update(); }); });
+const TOGGLES = ['dxS', 'dyS', 'ahS', 'avS', 'refS', 'sxS', 'syS'];
+const sign = (id) => +($(id).querySelector('.on').dataset.v);
+TOGGLES.forEach((id) => {
+  const el = $(id);
+  const set = (val) => el.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v == val));
+  if (st.sign[id] != null) set(st.sign[id]);
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; set(b.dataset.v); st.sign[id] = b.dataset.v; save(); update(); });
+});
+function segment(id, key, onChange) {
+  const el = $(id);
+  const set = (m) => el.querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.m === m));
+  set(st[key]);
+  el.addEventListener('click', (e) => { const b = e.target.closest('button'); if (!b) return; st[key] = b.dataset.m; set(st[key]); save(); onChange && onChange(); update(); });
+}
+segment('modeSeg', 'mode', () => showMode());
+segment('mountSeg', 'mount', () => mountHint());
+function showMode() { ['off', 'ang', 'ref'].forEach((m) => $('m-' + m).style.display = st.mode === m ? '' : 'none'); }
+function mountHint() {
+  $('mountHint').innerHTML = st.mount === 'A'
+    ? 'Handy steht hochkant hinter dem Bohrfutter, Rückseite zur Wand, Display zu dir (passend zum Druck-Halter).'
+    : 'Handy liegt flach oben auf der Maschine, Display nach oben, Oberkante zeigt zum Bohrfutter.';
+}
+showMode(); mountHint();
+
+// ---------- Navigation ----------
+document.querySelectorAll('nav button').forEach((b) => b.addEventListener('click', () => go(b.dataset.s)));
+function go(s) {
+  document.querySelectorAll('nav button').forEach((x) => x.classList.toggle('on', x.dataset.s === s));
+  document.querySelectorAll('main section').forEach((x) => x.classList.toggle('on', x.id === 's-' + s));
+  if (s === 'align') { wake(true); sizeCanvas(); } else wake(false);
+  window.scrollTo(0, 0);
+}
+$('goAlign').onclick = () => go('align');
+
+// ---------- Planung ----------
+let P = null; // Basisplan (ohne Abrutsch-Korrektur)
+function baseOffsets() {
+  const d = num('d');
+  if (st.mode === 'ang') return Object.assign({ d }, BM.offsetsFromAngles(num('ah') * sign('ahS'), num('av') * sign('avS'), d));
+  if (st.mode === 'ref') return Object.assign({ d }, BM.offsetsFromReference(num('aIn'), num('aOut'), num('hIn'), num('hOut'), sign('refS')));
+  return { d, dx: num('dx') * sign('dxS'), dy: num('dy') * sign('dyS') };
+}
+function target() { // mit Abrutsch-Korrektur
+  const o = baseOffsets();
+  return BM.plan(o.dx - st.slip.x, o.dy - st.slip.y, o.d);
+}
+const lr = (x) => x > 0.05 ? 'rechts' : x < -0.05 ? 'links' : '';
+const ud = (y) => y > 0.05 ? 'höher' : y < -0.05 ? 'tiefer' : '';
+function update() {
+  st.tol = Math.max(0.1, num('tol') || 0.5);
+  const o = baseOffsets();
+  if (!(o.d > 0)) { $('rHint').textContent = 'Bitte Wanddicke eingeben.'; P = null; return; }
+  P = BM.plan(o.dx, o.dy, o.d);
+  $('rH').textContent = fmt(Math.abs(P.angH)) + '° ' + (Math.abs(P.angH) > 0.05 ? (P.angH > 0 ? '→' : '←') : '');
+  $('rV').textContent = fmt(Math.abs(P.angV)) + '° ' + (Math.abs(P.angV) > 0.05 ? (P.angV > 0 ? '↑' : '↓') : '');
+  $('rT').textContent = fmt(P.tilt) + '°';
+  $('rD').textContent = P.tilt < 0.05 ? '–' : P.clock + ' Uhr';
+  $('rL').textContent = fmt(P.L) + ' cm';
+  $('rO').innerHTML = fmt(Math.abs(P.dx)) + ' cm ' + (lr(P.dx) || '') + '<br>' + fmt(Math.abs(P.dy)) + ' cm ' + (ud(P.dy) || '');
+  $('rHint').innerHTML =
+    `Bohrer mit mind. <b>${Math.ceil(P.L + 4)} cm</b> Arbeitslänge nehmen (Bohrweg + Reserve). ` +
+    `Für einen Führungsklotz: Bohrung ${fmt(P.tilt)}° schräg, Neigung Richtung ${P.clock} Uhr (von außen gesehen, 12 Uhr = oben).` +
+    (P.tilt > 45 ? '<br><b style="color:var(--warn)">Sehr flacher Winkel – Abrutschgefahr hoch, unbedingt Führung nutzen.</b>' : '');
+  drawSketch();
+  slipNote();
+}
+
+function drawSketch() {
+  const c = $('sketch'), ctx = c.getContext('2d'), s = devicePixelRatio, w = c.clientWidth, h = 430;
+  c.style.height = h + 'px'; c.width = w * s; c.height = h * s;
+  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.clearRect(0, 0, w, h);
+  const T = target();
+  // Bild: außen links, innen rechts, Bohrrichtung nach rechts.
+  // Draufsicht: "rechts" (von außen gesehen) liegt im Bild unten. Seitenansicht: oben = oben.
+  const views = [
+    { title: 'Draufsicht (von oben)', lat: T.dx, img: 1, names: ['links', 'rechts'], y0: 6 },
+    { title: 'Seitenansicht (von der Seite)', lat: T.dy, img: -1, names: ['tiefer', 'höher'], y0: 218 },
+  ];
+  ctx.font = '13px -apple-system,system-ui'; ctx.textBaseline = 'middle';
+  for (const vw of views) {
+    const top = vw.y0 + 18, hh = 180;
+    ctx.fillStyle = '#8b96a5'; ctx.fillText(vw.title, 8, vw.y0 + 8);
+    const spanLat = Math.max(Math.abs(vw.lat), T.d * 0.25);
+    const sc = Math.min((w - 175) / T.d, (hh - 24) / (2 * spanLat));
+    const wx0 = 70 + (w - 175 - T.d * sc) / 2, wx1 = wx0 + T.d * sc, cy = top + hh / 2;
+    ctx.fillStyle = '#3a4250'; ctx.fillRect(wx0, top, wx1 - wx0, hh);
+    ctx.fillStyle = '#8b96a5'; ctx.textAlign = 'right'; ctx.fillText('außen', wx0 - 8, top + 10);
+    ctx.textAlign = 'left'; ctx.fillText('innen', wx1 + 8, top + 10);
+    // Seitenbeschriftung
+    ctx.textAlign = 'right';
+    ctx.fillText(vw.names[vw.img > 0 ? 0 : 1], wx0 - 8, top + 30);
+    ctx.fillText(vw.names[vw.img > 0 ? 1 : 0], wx0 - 8, top + hh - 10);
+    ctx.textAlign = 'left';
+    const ey = cy + vw.img * vw.lat * sc;
+    // Senkrechte (gestrichelt)
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = '#8b96a5'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(wx0 - 20, cy); ctx.lineTo(wx1 + 20, cy); ctx.stroke(); ctx.setLineDash([]);
+    // Bohrlinie inkl. Verlängerung nach außen (Maschinenseite)
+    const ext = 0.35, sx = wx0 - (wx1 - wx0) * ext, sy = cy - (ey - cy) * ext;
+    ctx.strokeStyle = '#3b9eff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(wx1, ey); ctx.stroke();
+    ctx.fillStyle = '#ffb02e'; ctx.beginPath(); ctx.arc(wx0, cy, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#2ecc71'; ctx.beginPath(); ctx.arc(wx1, ey, 5, 0, 7); ctx.fill();
+    ctx.fillStyle = '#e8ecf1';
+    const lab = Math.abs(vw.lat) < 0.05 ? 'gerade' : fmt(Math.abs(vw.lat)) + ' cm ' + vw.names[vw.lat > 0 ? 1 : 0];
+    ctx.fillText(lab, wx1 + 8, Math.max(top + 30, Math.min(top + hh - 6, ey)));
+    ctx.fillStyle = '#8b96a5'; ctx.textAlign = 'center'; ctx.fillText(fmt(T.d) + ' cm', (wx0 + wx1) / 2, top + hh + 10); ctx.textAlign = 'left';
+  }
+}
+
+// ---------- Sensoren ----------
+let demoHold = false;
+let Rcur = null, lastOri = null, sensorsOn = false, oriCount = 0;
+let frame = null, calTime = 0;
+const listeners = [];
+function onOri(e) {
+  if (e.beta == null) return;
+  lastOri = { a: e.alpha || 0, b: e.beta, g: e.gamma || 0 };
+  Rcur = BM.rotFromEuler(lastOri.a, lastOri.b, lastOri.g);
+  oriCount++;
+  listeners.forEach((f) => f(Rcur));
+}
+async function startSensors() {
+  if (sensorsOn) return true;
+  if (DEMO) { startDemo(); sensorsOn = true; return true; }
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      const r = await DeviceOrientationEvent.requestPermission();
+      if (r !== 'granted') { alert('Ohne Zugriff auf Bewegung & Ausrichtung geht es nicht. In Safari: aA → Website-Einstellungen bzw. App neu laden und erlauben.'); return false; }
+    }
+  } catch (err) { alert('Sensor-Freigabe fehlgeschlagen: ' + err.message); return false; }
+  window.addEventListener('deviceorientation', onOri);
+  sensorsOn = true;
+  await new Promise((r) => setTimeout(r, 600));
+  if (!oriCount) { alert('Keine Sensordaten. Läuft die Seite über HTTPS auf einem Handy?'); }
+  return true;
+}
+// Demo: simulierte Bewegung am Desktop
+function startDemo() {
+  let t0 = performance.now();
+  setInterval(() => {
+    const t = (performance.now() - t0) / 1000;
+    const tgt = P ? P : { angH: 0, angV: 0 };
+    const k = Math.max(0, 1 - t / 20);
+    if (demoHold) { onOri({ alpha: 0, beta: 90, gamma: 0 }); return; }
+    onOri({ alpha: -tgt.angH * (1 - k) + 6 * k * Math.sin(t * 0.7) + 0.3 * Math.sin(t * 3),
+            beta: 90 + tgt.angV * (1 - k) + 4 * k * Math.sin(t * 0.9) + 0.2 * Math.sin(t * 2.3), gamma: 0 });
+  }, 33);
+}
+
+// ---------- Wandkalibrierung ----------
+function avgR(list) {
+  const S = [[0, 0, 0], [0, 0, 0], [0, 0, 0]];
+  list.forEach((R) => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) S[i][j] += R[i][j] / list.length; });
+  return S;
+}
+async function calibrate() {
+  if (!(await startSensors())) return;
+  const dlg = $('calDlg'); dlg.showModal();
+  $('calDlgTx').textContent = 'Handy flach an die Wand, ruhig halten …';
+  for (let i = 2; i > 0; i--) { $('calDlgN').textContent = i; await new Promise((r) => setTimeout(r, 700)); }
+  $('calDlgN').textContent = '●'; $('calDlgTx').textContent = 'Messe …';
+  if (DEMO) demoHold = true;
+  const samples = []; const f = (R) => samples.push(R); listeners.push(f);
+  await new Promise((r) => setTimeout(r, 1200));
+  listeners.splice(listeners.indexOf(f), 1);
+  demoHold = false;
+  dlg.close();
+  if (samples.length < 5) { alert('Zu wenige Messwerte – bitte nochmal.'); return; }
+  // Ruhe prüfen
+  const n0 = BM.mv(samples[0], [0, 0, -1]); let wob = 0;
+  samples.forEach((R) => { wob = Math.max(wob, Math.acos(Math.min(1, BM.v.dot(BM.mv(R, [0, 0, -1]), n0))) * BM.R2D); });
+  if (wob > 1.5) { alert('Zu viel Bewegung (' + fmt(wob) + '°). Bitte ruhiger an die Wand halten und wiederholen.'); return; }
+  frame = BM.wallFrame(avgR(samples));
+  const wallTilt = Math.asin(Math.max(-1, Math.min(1, frame.n[2]))) * BM.R2D;
+  calTime = Date.now();
+  $('calBtn').style.display = 'none';
+  $('calHelp').innerHTML = 'Handy in den Halter – Punkt in den grünen Kreis bringen.' +
+    (Math.abs(wallTilt) > 3 ? `<br>Hinweis: Wand ist ${fmt(Math.abs(wallTilt))}° aus dem Lot – wird berücksichtigt.` : '');
+  ensureAudio();
+}
+$('calBtn').onclick = calibrate;
+$('recalBtn').onclick = calibrate;
+
+// ---------- Abrutsch-Korrektur ----------
+$('slipBtn').onclick = () => { $('sx').value = Math.abs(st.slip.x) || 0; $('sy').value = Math.abs(st.slip.y) || 0; $('slipDlg').showModal(); };
+$('slipCancel').onclick = () => $('slipDlg').close();
+$('slipOk').onclick = () => { st.slip = { x: num('sx') * sign('sxS'), y: num('sy') * sign('syS') }; save(); $('slipDlg').close(); update(); };
+$('slipReset').onclick = () => { st.slip = { x: 0, y: 0 }; save(); $('slipDlg').close(); update(); };
+function slipNote() {
+  const s = st.slip, has = Math.abs(s.x) > 0.01 || Math.abs(s.y) > 0.01;
+  $('slipNote').style.display = has ? '' : 'none';
+  if (has && P) {
+    const T = target();
+    $('slipNote').innerHTML = `Korrektur aktiv: Ansatz ${fmt(Math.abs(s.x))} cm ${lr(s.x)} ${fmt(Math.abs(s.y))} cm ${ud(s.y)}. ` +
+      `Neuer Winkel: seitlich ${fmt(Math.abs(T.angH))}° ${T.angH >= 0 ? '→' : '←'}, Höhe ${fmt(Math.abs(T.angV))}° ${T.angV >= 0 ? '↑' : '↓'}.`;
+  }
+}
+
+// ---------- Live-Anzeige ----------
+let sm = null; // geglättete Werte
+function axisDev() { return st.axis || BM.MOUNTS[st.mount].axis; }
+function sizeCanvas() { const c = $('cross'); c.style.width = ''; const w = Math.min(c.clientWidth, Math.round(innerHeight * 0.48)); c.style.width = w + 'px'; c.style.margin = '10px auto 0'; c.style.height = w + 'px'; c.width = w * devicePixelRatio; c.height = w * devicePixelRatio; }
+window.addEventListener('resize', () => { sizeCanvas(); update(); });
+
+function drawCross(L) {
+  const c = $('cross'), ctx = c.getContext('2d'), s = devicePixelRatio, w = c.width / s;
+  ctx.setTransform(s, 0, 0, s, 0, 0); ctx.clearRect(0, 0, w, w);
+  const cx = w / 2, R = w / 2 - 14, tol = st.tol;
+  // nichtlineare Skala: r = R * f(e), f(5cm)=1
+  const f = (e) => Math.min(1, Math.sqrt(e / 5));
+  const ok = L && L.valid && L.err <= tol;
+  ctx.lineWidth = 1;
+  [[tol, ok ? '#2ecc71' : '#2a6b47'], [1, '#2c333d'], [2, '#2c333d'], [5, '#2c333d']].forEach(([e, col]) => {
+    ctx.strokeStyle = col; ctx.lineWidth = e === tol ? 3 : 1; ctx.beginPath(); ctx.arc(cx, cx, R * f(e), 0, 7); ctx.stroke();
+  });
+  ctx.strokeStyle = '#2c333d'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(cx, 8); ctx.lineTo(cx, w - 8); ctx.moveTo(8, cx); ctx.lineTo(w - 8, cx); ctx.stroke();
+  ctx.fillStyle = '#5c6675'; ctx.font = '12px -apple-system,system-ui';
+  const lbl = (e, t) => { const a = -Math.PI / 4, rr = R * f(e); ctx.fillText(t, cx + rr * Math.cos(a) + 4, cx + rr * Math.sin(a) - 4); };
+  lbl(1, '1 cm'); lbl(2, '2 cm'); lbl(5, '5 cm');
+  if (!L || !L.valid) return;
+  // Punkt = wohin der Bohrer am Austritt zeigt (Ziel = Mitte)
+  const e = L.err, k = e > 1e-6 ? R * f(e) / e : 0;
+  const px = cx + L.scrX * k, py = cx - L.scrY * k;
+  ctx.fillStyle = ok ? '#2ecc71' : e < 2 ? '#f5a623' : '#ff5a5a';
+  ctx.beginPath(); ctx.arc(px, py, ok ? 16 : 13, 0, 7); ctx.fill();
+  if (e > 5) { ctx.fillStyle = '#ff5a5a'; ctx.font = 'bold 14px -apple-system'; ctx.textAlign = 'center'; ctx.fillText('> 5 cm', cx + (px - cx) * 0.8, cx + (py - cx) * 0.8 + 28); ctx.textAlign = 'left'; }
+}
+
+function loop() {
+  requestAnimationFrame(loop);
+  const onAlign = $('s-align').classList.contains('on');
+  if (Rcur && $('s-set').classList.contains('on') && lastOri) {
+    const b = BM.mv(Rcur, axisDev());
+    $('sens').textContent = `alpha ${fmt(lastOri.a, 1)}°  beta ${fmt(lastOri.b, 1)}°  gamma ${fmt(lastOri.g, 1)}°\n` +
+      `Bohrachse (Welt): ${b.map((x) => fmt(x, 3)).join('  ')}\n` +
+      `Neigung Bohrachse: ${fmt(Math.asin(Math.max(-1, Math.min(1, b[2]))) * BM.R2D, 1)}°  ·  ${oriCount} Messungen`;
+  }
+  if (!onAlign) return;
+  if (frame && calTime) {
+    const age = (Date.now() - calTime) / 1000;
+    $('calStatus').innerHTML = `Kalibriert vor ${age < 60 ? Math.round(age) + ' s' : Math.round(age / 60) + ' min'}` +
+      (age > 180 ? ' · <b style="color:var(--warn)">Neu kalibrieren empfohlen (Drift)</b>' : '');
+  }
+  if (!frame || !Rcur || !P) { drawCross(null); $('guide').textContent = frame ? '–' : 'Erst Wand kalibrieren'; tone(null); return; }
+  const T = target();
+  const L = BM.live(Rcur, frame, axisDev(), st.mount, T);
+  if (L.valid) {
+    const a = 0.25;
+    sm = sm ? { errX: sm.errX + a * (L.errX - sm.errX), errY: sm.errY + a * (L.errY - sm.errY), scrX: sm.scrX + a * (L.scrX - sm.scrX), scrY: sm.scrY + a * (L.scrY - sm.scrY), angH: sm.angH + a * (L.angH - sm.angH), angV: sm.angV + a * (L.angV - sm.angV) } : { ...L };
+    sm.err = Math.hypot(sm.errX, sm.errY); sm.valid = true;
+  } else sm = null;
+  drawCross(sm);
+  if (!sm) { $('guide').textContent = 'Maschine zur Wand richten'; $('guideSub').textContent = ''; tone(null); return; }
+  const tol = st.tol;
+  $('lX').textContent = fmt(Math.abs(sm.errX)) + ' cm ' + (Math.abs(sm.errX) < 0.05 ? '' : sm.errX > 0 ? 'zu weit rechts' : 'zu weit links');
+  $('lY').textContent = fmt(Math.abs(sm.errY)) + ' cm ' + (Math.abs(sm.errY) < 0.05 ? '' : sm.errY > 0 ? 'zu hoch' : 'zu tief');
+  $('lH').textContent = fmt(sm.angH) + '° / ' + fmt(T.angH) + '°';
+  $('lV').textContent = fmt(sm.angV) + '° / ' + fmt(T.angV) + '°';
+  if (sm.err <= tol) {
+    $('guide').innerHTML = '<span style="color:var(--ok)">✔ Passt – bohren</span>';
+    $('guideSub').textContent = 'Abweichung am Austritt ' + fmt(sm.err) + ' cm';
+  } else {
+    const parts = [];
+    if (Math.abs(sm.errX) > tol * 0.5) parts.push(sm.errX > 0 ? '← Spitze links' : 'Spitze rechts →');
+    if (Math.abs(sm.errY) > tol * 0.5) parts.push(sm.errY > 0 ? '↓ Spitze tiefer' : '↑ Spitze höher');
+    $('guide').innerHTML = `<span style="color:${sm.err < 2 ? 'var(--warn)' : 'var(--bad)'}">${parts.join(' · ')}</span>`;
+    $('guideSub').textContent = 'Abweichung am Austritt ' + fmt(sm.err) + ' cm';
+  }
+  tone(sm.err);
+}
+
+// ---------- Ton (Einparkhilfe-Prinzip) ----------
+let actx = null, osc = null, gain = null, nextBeep = 0;
+function ensureAudio() {
+  if (actx) return;
+  try {
+    actx = new (window.AudioContext || window.webkitAudioContext)();
+    osc = actx.createOscillator(); gain = actx.createGain(); gain.gain.value = 0;
+    osc.frequency.value = 880; osc.connect(gain).connect(actx.destination); osc.start();
+  } catch (e) { actx = null; }
+}
+function tone(err) {
+  if (!actx || !gain) return;
+  const t = actx.currentTime;
+  if (!st.sound || err == null) { gain.gain.setTargetAtTime(0, t, 0.01); return; }
+  if (err <= st.tol) { gain.gain.setTargetAtTime(0.25, t, 0.02); nextBeep = t; return; }
+  if (t >= nextBeep) {
+    const gap = Math.min(0.8, Math.max(0.09, err * 0.12));
+    gain.gain.cancelScheduledValues(t); gain.gain.setValueAtTime(0.25, t); gain.gain.setValueAtTime(0, t + 0.05);
+    nextBeep = t + gap;
+  }
+}
+function soundLabel() { $('soundBtn').textContent = 'Ton: ' + (st.sound ? 'an' : 'aus'); }
+$('soundBtn').onclick = () => { ensureAudio(); if (actx && actx.state === 'suspended') actx.resume(); st.sound = !st.sound; save(); soundLabel(); };
+soundLabel();
+
+// ---------- Achs-Kalibrierung ----------
+function axisInfo() {
+  $('axRes').innerHTML = st.axis
+    ? `Gespeicherte Achse weicht ${fmt(st.axisOffset || 0, 2)}° von der Standardachse ab.`
+    : 'Keine Achs-Kalibrierung gespeichert – Standardachse der Montageart wird verwendet.';
+}
+$('axBtn').onclick = async () => {
+  if (!(await startSensors())) return;
+  const Rs = []; const f = (R) => Rs.push(R); listeners.push(f);
+  for (let i = 8; i > 0; i--) { $('axBtn').textContent = `Drehen … ${i}`; await new Promise((r) => setTimeout(r, 1000)); }
+  listeners.splice(listeners.indexOf(f), 1);
+  $('axBtn').textContent = 'Achs-Kalibrierung starten';
+  const res = BM.axisFromRotations(Rs, BM.MOUNTS[st.mount].axis);
+  if (!res || !res.ok) { $('axRes').innerHTML = `<b style="color:var(--bad)">Nicht genug gedreht</b> (max. ${fmt(res ? res.maxAng : 0)}°). Bitte mind. ±30° um die Bohrerachse drehen.`; return; }
+  if (res.spread > 3 || res.offset > 15) {
+    $('axRes').innerHTML = `<b style="color:var(--bad)">Unsauber</b> (Streuung ${fmt(res.spread)}°, Abweichung ${fmt(res.offset)}°). Saß der Bohrer fest im Loch? Montageart richtig eingestellt?`; return;
+  }
+  st.axis = res.axis; st.axisOffset = res.offset; save(); axisInfo();
+  $('axRes').innerHTML += ` Streuung ${fmt(res.spread, 2)}°. ✔ gespeichert`;
+};
+$('axReset').onclick = () => { st.axis = null; st.axisOffset = 0; save(); axisInfo(); };
+axisInfo();
+$('sensBtn').onclick = () => startSensors();
+
+// ---------- Display an lassen ----------
+let wl = null;
+async function wake(on) {
+  try {
+    if (on && 'wakeLock' in navigator && !wl) { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null; }); }
+    if (!on && wl) { await wl.release(); wl = null; }
+  } catch (e) {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && $('s-align').classList.contains('on')) wake(true); });
+
+// ---------- Update / Service Worker ----------
+$('reload').onclick = async () => {
+  try { const r = await navigator.serviceWorker?.getRegistration(); await r?.update(); } catch (e) {}
+  location.reload();
+};
+if ('serviceWorker' in navigator && location.protocol === 'https:') {
+  navigator.serviceWorker.register('sw.js').then((reg) => {
+    const check = () => reg.update().catch(() => {});
+    check(); setInterval(check, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); });
+    reg.addEventListener('updatefound', () => {
+      const nw = reg.installing;
+      nw && nw.addEventListener('statechange', () => {
+        if (nw.state === 'installed' && navigator.serviceWorker.controller) {
+          $('updBar').style.display = 'block';
+          $('updNow').onclick = () => nw.postMessage('skipWaiting');
+        }
+      });
+    });
+  });
+  let reloading = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!reloading) { reloading = true; location.reload(); } });
+}
+
+update();
+requestAnimationFrame(loop);
+if (DEMO) { startSensors(); }
+</script>
+</body>
+</html>
